@@ -146,6 +146,7 @@ Pass any comma/newline-separated subset — or `vendors: all` to monitor all 20 
 | `webin-api-key` | `''` | Optional `WEBIN_API_KEY` secret for unlimited runs across all 118 Webin Studio APIs |
 | `api-base-url` | `https://webinstudio-cloud-status-api.thenthenthen.workers.dev` | Webin Studio Edge Gateway base URL |
 | `json-file` | `''` | Optional path to write full machine-readable JSON report |
+| `webhook-url` | `''` | Optional Slack or Discord webhook URL for outage/failover alerts (active API key or trial) |
 
 ## Outputs
 

@@ -1,6 +1,6 @@
 {
   "name": "ai-stack-health-gate-action",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Zero-dependency GitHub Action deploy gate & live status radar for 20 AI, Cloud & SaaS vendors with automatic OpenAI/Anthropic LLM failover and synthetic HTTPS edge probing.",
   "type": "module",
   "main": "src/index.mjs",
