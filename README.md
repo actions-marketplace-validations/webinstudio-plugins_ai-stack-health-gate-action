@@ -11,6 +11,14 @@
 
 Powered by the live [Webin Studio Cloud, AI & SaaS Outage Radar Edge Gateway](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/) ([Try Live Browser Playground →](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html)).
 
+<p align="center">
+  <a href="https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html">
+    <img src="https://raw.githubusercontent.com/webinstudio-plugins/ai-stack-health-gate-action/main/assets/cloud_status_demo_18s.gif" alt="Live Cloud &amp; AI Outage Radar demo — real-time OpenAI/Anthropic LLM failover routing, multi-vendor stack health scoring, and copyable Python/MCP snippets" width="800" />
+  </a>
+  <br />
+  <sub><em>18-second live browser walkthrough: real-time AI Failover Verdict (OpenAI ↔ Anthropic), raw JSON output, 20-vendor stack health score, and zero-dependency Python snippet.</em></sub>
+</p>
+
 ---
 
 ## Quick Start (4 Lines · Zero Config)
