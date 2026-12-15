@@ -1,6 +1,8 @@
 # AI Stack Health & LLM Failover Gate Action
 
 [![Self-Test CI](https://github.com/webinstudio-plugins/ai-stack-health-gate-action/actions/workflows/self-test.yml/badge.svg)](https://github.com/webinstudio-plugins/ai-stack-health-gate-action/actions/workflows/self-test.yml)
+[![AI Failover](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/ai-failover.svg)](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html)
+[![Stack Health](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/stack.svg?vendors=openai,anthropic,cloudflare,stripe)](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#zero-dependency-architecture)
 [![Node 20](https://img.shields.io/badge/runtime-node20-green)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -154,6 +156,19 @@ Pass any comma/newline-separated subset — or `vendors: all` to monitor all 20 
 | `probe-ttfb-ms` | `124` | Synthetic probe TTFB latency in ms |
 | `auth-mode` | `free-trial` / `api-key` / `preview-fallback` | Active gateway authentication mode |
 | `trial-remaining` | `24` | Remaining free-trial API calls in current 24h window |
+
+---
+
+## Live README SVG Status Badges (Zero Signup, 60s Edge Cache)
+
+Embed live AI Failover, vendor status, and custom stack health badges directly in your `README.md` or internal ops portal:
+
+| Live Badge | Endpoint |
+| :--- | :--- |
+| [![AI Failover](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/ai-failover.svg)](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html) | `https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/ai-failover.svg` |
+| [![OpenAI Status](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/vendor/openai.svg)](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html) | `https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/vendor/openai.svg` |
+| [![Anthropic Status](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/vendor/anthropic.svg)](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html) | `https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/vendor/anthropic.svg` |
+| [![Stack Health](https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/stack.svg?vendors=openai,anthropic,cloudflare,stripe)](https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html) | `https://webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/stack.svg?vendors=openai,anthropic,cloudflare,stripe` |
 
 ---
 

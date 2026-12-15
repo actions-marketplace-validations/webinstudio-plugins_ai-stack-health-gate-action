@@ -557,5 +557,10 @@ describe('formatters & full runAction E2E with mock GitHub Actions files', () =>
     });
     assert.equal(evPrefAnthropic.llmFailover.recommendedLlmProvider, 'anthropic');
     assert.equal(evPrefAnthropic.llmFailover.fallbackLlmProvider, 'openai');
+
+    const md = formatMarkdownSummary(evPrefAnthropic);
+    assert.ok(md.includes('webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/stack.svg?vendors=openai%2Canthropic'));
+    assert.ok(md.includes('webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/ai-failover.svg'));
+    assert.ok(md.includes('https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html'));
   });
 });

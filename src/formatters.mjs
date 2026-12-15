@@ -8,6 +8,7 @@ import { POLAR_PRO_UPGRADE_URL } from './gateway-client.mjs';
 const REPO_URL = 'https://github.com/webinstudio-plugins/ai-stack-health-gate-action';
 const PLAYGROUND_URL =
   'https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html';
+const BADGE_ORIGIN = 'https://webinstudio-cloud-status-api.thenthenthen.workers.dev';
 
 function escMd(str) {
   return String(str ?? '')
@@ -188,8 +189,19 @@ export function formatMarkdownSummary(evaluation, { gatewayMeta = {} } = {}) {
     );
   }
 
+  const vendorSlugs = (evaluation.vendors || [])
+    .map((v) => v?.slug)
+    .filter(Boolean)
+    .slice(0, 10);
+  const stackBadgeUrl = `${BADGE_ORIGIN}/badge/stack.svg?vendors=${encodeURIComponent(
+    vendorSlugs.length > 0 ? vendorSlugs.join(',') : 'openai,anthropic,cloudflare,stripe'
+  )}`;
+  const failoverBadgeUrl = `${BADGE_ORIGIN}/badge/ai-failover.svg`;
+
   lines.push(
     '---',
+    `[![Stack Health](${stackBadgeUrl})](${PLAYGROUND_URL}) [![AI Failover](${failoverBadgeUrl})](${PLAYGROUND_URL}) · [Open Live Outage Radar →](${PLAYGROUND_URL}) · [Webin Studio All-Access](https://webinstudio-plugins.github.io/webin-studio-products/)`,
+    '',
     `*Powered by [AI Stack Health & LLM Failover Gate Action](${REPO_URL}) · Live 20-vendor Statuspage v2 Radar & Synthetic Edge Probe via [Webin Studio Cloud Status Playground](${PLAYGROUND_URL})*`
   );
 
