@@ -1,0 +1,6 @@
+node_modules/
+*.json.tmp
+coverage/
+.env
+.env.*
+ai-stack-report.json

@@ -1,0 +1,89 @@
+name: 'AI Stack Health & LLM Failover Gate'
+author: 'Webin Studio'
+description: 'Zero-dependency CI/CD deploy gate & outage monitor for 20 AI/Cloud/SaaS vendors with auto OpenAI/Anthropic LLM failover.'
+
+branding:
+  icon: 'activity'
+  color: 'green'
+
+inputs:
+  mode:
+    description: 'Check mode: stack (custom vendor stack + auto LLM failover), ai-failover (6-vendor AI stack & LLM router), or both'
+    required: false
+    default: 'stack'
+  vendors:
+    description: 'Comma- or newline-separated vendor slugs to monitor (20 supported: openai,anthropic,cloudflare,github,stripe,vercel,supabase,sentry,npm,pypi,netlify,linear,twilio,discord,atlassian,digitalocean,mongodb,snowflake,render,hashicorp, or "all")'
+    required: false
+    default: 'openai,anthropic,cloudflare,github,stripe,vercel'
+  preferred-llm:
+    description: 'Preferred primary LLM provider when OpenAI and Anthropic are equally healthy (anthropic or openai)'
+    required: false
+    default: 'anthropic'
+  include-ai-failover:
+    description: 'Compute/fetch automatic OpenAI vs Anthropic LLM failover recommendation (auto, true, or false)'
+    required: false
+    default: 'auto'
+  probe-url:
+    description: 'Optional HTTPS URL for SSRF-hardened global edge synthetic endpoint health probe (e.g. https://api.example.com/health)'
+    required: false
+    default: ''
+  probe-max-ttfb-ms:
+    description: 'Max TTFB latency in milliseconds before synthetic probe is flagged as degraded (or none to disable)'
+    required: false
+    default: '1500'
+  fail-on-degraded:
+    description: 'Fail the deploy gate (exit 1) when any monitored vendor or probed endpoint is degraded/down (true/false)'
+    required: false
+    default: 'false'
+  fail-on-severity:
+    description: 'Minimum vendor outage severity that triggers gate failure when fail-on-degraded is true: minor, major, or critical'
+    required: false
+    default: 'minor'
+  min-stack-score:
+    description: 'Optional minimum stack availability score (0-100) required to pass the deploy gate (or none to disable)'
+    required: false
+    default: 'none'
+  webin-api-key:
+    description: 'Optional Webin Studio API key (WEBIN_API_KEY secret from Polar $19/mo All-Access Pro, 118 APIs). Leave empty for automatic 25-call/24h free trial.'
+    required: false
+    default: ''
+  api-base-url:
+    description: 'Webin Studio Cloud/AI/SaaS Outage Radar Edge Gateway base URL'
+    required: false
+    default: 'https://webinstudio-cloud-status-api.thenthenthen.workers.dev'
+  json-file:
+    description: 'Optional file path to write machine-readable JSON health report'
+    required: false
+    default: ''
+
+outputs:
+  verdict:
+    description: 'Overall stack health verdict: HEALTHY, DEGRADED, or CRITICAL'
+  gate-passed:
+    description: 'Whether the deploy gate policy passed (true or false)'
+  stack-score:
+    description: 'Overall stack availability score from 0 to 100'
+  blast-radius:
+    description: 'Stack blast-radius severity tier: GREEN, AMBER, or RED'
+  recommended-llm:
+    description: 'Recommended primary LLM provider based on live health (anthropic or openai)'
+  fallback-llm:
+    description: 'Standby fallback LLM provider (openai or anthropic)'
+  routing-verdict:
+    description: 'AI failover routing verdict: ALL_PRIMARY_HEALTHY, FAILOVER_RECOMMENDED, or MULTI_VENDOR_DEGRADED'
+  degraded-vendors:
+    description: 'Comma-separated slugs of currently degraded or unreachable vendors (empty when all healthy)'
+  active-incidents:
+    description: 'Total active incident count across all monitored vendors'
+  probe-verdict:
+    description: 'Synthetic HTTPS endpoint probe verdict (UP, SLOW_DEGRADED, CLIENT_ERROR, DOWN, or empty if disabled)'
+  probe-ttfb-ms:
+    description: 'Synthetic HTTPS endpoint probe TTFB latency in ms (empty if disabled)'
+  auth-mode:
+    description: 'Gateway authentication mode used (api-key, free-trial, preview-fallback, none)'
+  trial-remaining:
+    description: 'Remaining free trial API calls in the current 24h window when running in zero-config auto-trial mode'
+
+runs:
+  using: 'node20'
+  main: 'src/index.mjs'

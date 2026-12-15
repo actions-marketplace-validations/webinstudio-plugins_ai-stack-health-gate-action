@@ -1,0 +1,90 @@
+name: Self-Test AI Stack Health & LLM Failover Gate Action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Zero-Dependency Unit & Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run built-in Node 20 test suite
+        run: node --test test/*.test.mjs
+
+  live-ai-failover-mode:
+    name: Live E2E — AI Failover Mode (OpenAI vs Anthropic)
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check live 6-vendor AI stack & LLM failover routing
+        id: ai_failover
+        uses: ./
+        with:
+          mode: ai-failover
+          preferred-llm: openai
+          fail-on-degraded: 'false'
+          json-file: ai-failover-report.json
+      - name: Assert live AI failover outputs & JSON report
+        run: |
+          echo "verdict=${{ steps.ai_failover.outputs.verdict }}"
+          echo "gate-passed=${{ steps.ai_failover.outputs.gate-passed }}"
+          echo "stack-score=${{ steps.ai_failover.outputs.stack-score }}"
+          echo "recommended-llm=${{ steps.ai_failover.outputs.recommended-llm }}"
+          echo "fallback-llm=${{ steps.ai_failover.outputs.fallback-llm }}"
+          echo "routing-verdict=${{ steps.ai_failover.outputs.routing-verdict }}"
+          echo "degraded-vendors=${{ steps.ai_failover.outputs.degraded-vendors }}"
+          echo "active-incidents=${{ steps.ai_failover.outputs.active-incidents }}"
+          echo "auth-mode=${{ steps.ai_failover.outputs.auth-mode }}"
+          test "${{ steps.ai_failover.outputs.gate-passed }}" = "true"
+          echo "${{ steps.ai_failover.outputs.verdict }}" | grep -Eq '^(HEALTHY|DEGRADED|CRITICAL)$'
+          echo "${{ steps.ai_failover.outputs.recommended-llm }}" | grep -Eq '^(anthropic|openai)$'
+          echo "${{ steps.ai_failover.outputs.stack-score }}" | grep -Eq '^[0-9]{1,3}$'
+          test -f ai-failover-report.json
+          node -e "const r = JSON.parse(require('fs').readFileSync('ai-failover-report.json','utf8')); if (!r.evaluation || r.evaluation.vendors.length < 6) process.exit(1); console.log('Verified AI failover vendors:', r.evaluation.vendors.length);"
+
+  live-custom-stack-and-probe:
+    name: Live E2E — Custom Stack Health + Synthetic Edge Probe
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check 8-vendor custom stack + live edge health endpoint probe
+        id: stack_gate
+        uses: ./
+        with:
+          mode: stack
+          vendors: openai,anthropic,cloudflare,github,stripe,vercel,supabase,sentry
+          preferred-llm: anthropic
+          probe-url: https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html
+          probe-max-ttfb-ms: '3000'
+          fail-on-degraded: 'false'
+          json-file: stack-health-report.json
+      - name: Assert custom stack + synthetic probe outputs
+        run: |
+          echo "verdict=${{ steps.stack_gate.outputs.verdict }}"
+          echo "stack-score=${{ steps.stack_gate.outputs.stack-score }}"
+          echo "blast-radius=${{ steps.stack_gate.outputs.blast-radius }}"
+          echo "recommended-llm=${{ steps.stack_gate.outputs.recommended-llm }}"
+          echo "degraded-vendors=${{ steps.stack_gate.outputs.degraded-vendors }}"
+          echo "active-incidents=${{ steps.stack_gate.outputs.active-incidents }}"
+          echo "probe-verdict=${{ steps.stack_gate.outputs.probe-verdict }}"
+          echo "probe-ttfb-ms=${{ steps.stack_gate.outputs.probe-ttfb-ms }}"
+          echo "auth-mode=${{ steps.stack_gate.outputs.auth-mode }}"
+          test "${{ steps.stack_gate.outputs.gate-passed }}" = "true"
+          echo "${{ steps.stack_gate.outputs.verdict }}" | grep -Eq '^(HEALTHY|DEGRADED|CRITICAL)$'
+          echo "${{ steps.stack_gate.outputs.recommended-llm }}" | grep -Eq '^(anthropic|openai)$'
+          echo "${{ steps.stack_gate.outputs.probe-verdict }}" | grep -Eq '^(UP|SLOW_DEGRADED)$'
+          test -f stack-health-report.json
+          node -e "const r = JSON.parse(require('fs').readFileSync('stack-health-report.json','utf8')); if (!r.evaluation || r.evaluation.vendors.length < 6 || !r.evaluation.probe) process.exit(1); console.log('Verified stack vendors:', r.evaluation.vendors.length, 'probe:', r.evaluation.probe.verdict, r.evaluation.probe.ttfbMs + 'ms');"

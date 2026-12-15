@@ -1,0 +1,32 @@
+{
+  "name": "ai-stack-health-gate-action",
+  "version": "1.0.0",
+  "description": "Zero-dependency GitHub Action deploy gate & live status radar for 20 AI, Cloud & SaaS vendors with automatic OpenAI/Anthropic LLM failover and synthetic HTTPS edge probing.",
+  "type": "module",
+  "main": "src/index.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "github-action",
+    "openai",
+    "anthropic",
+    "llm-failover",
+    "status-page",
+    "uptime-monitoring",
+    "devops",
+    "sre",
+    "cloud-status",
+    "incident-management"
+  ],
+  "author": "Webin Studio <support@webinstudio.co.kr>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webinstudio-plugins/ai-stack-health-gate-action.git"
+  },
+  "homepage": "https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html"
+}
