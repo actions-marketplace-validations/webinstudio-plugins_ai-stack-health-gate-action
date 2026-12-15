@@ -55,6 +55,10 @@ inputs:
     description: 'Optional file path to write machine-readable JSON health report'
     required: false
     default: ''
+  webhook-url:
+    description: 'Optional Slack or Discord webhook URL for outage/failover alerts (requires WEBIN_API_KEY or active trial)'
+    required: false
+    default: ''
 
 outputs:
   verdict:

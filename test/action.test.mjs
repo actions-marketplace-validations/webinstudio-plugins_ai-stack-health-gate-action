@@ -13,6 +13,12 @@ import {
 import { evaluateStackHealthGate } from '../src/evaluator.mjs';
 import { formatMarkdownSummary, formatTerminalReport } from '../src/formatters.mjs';
 import { runAction } from '../src/index.mjs';
+import {
+  WEBHOOK_PREVIEW_GATE_NOTICE,
+  buildStackWebhookPayload,
+  detectWebhookProvider,
+  dispatchStackWebhookAlert,
+} from '../src/webhooks.mjs';
 
 function makeResponse(body, { status = 200, headers = {} } = {}) {
   const hdrMap = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), String(v)]));
@@ -562,5 +568,175 @@ describe('formatters & full runAction E2E with mock GitHub Actions files', () =>
     assert.ok(md.includes('webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/stack.svg?vendors=openai%2Canthropic'));
     assert.ok(md.includes('webinstudio-cloud-status-api.thenthenthen.workers.dev/badge/ai-failover.svg'));
     assert.ok(md.includes('https://webinstudio-plugins.github.io/webin-studio-products/cloud-status-radar.html'));
+  });
+});
+
+describe('Slack/Discord Webhook Alerting & X-Webin-Client-Id Isolation', () => {
+  it('passes X-Webin-Client-Id: github:<repo> on POST /v1/trial-key to isolate shared GitHub runner NAT IPs', async () => {
+    const trialHeaders = [];
+    const fetchImpl = async (url, init = {}) => {
+      if (url.endsWith('/v1/trial-key')) {
+        trialHeaders.push(init.headers || {});
+        return makeResponse({
+          ok: true,
+          apiKey: 'WEBIN_TRIAL_1234567890_11223344_0123456789abcdef',
+          callsIncluded: 25,
+        });
+      }
+      return makeResponse(
+        { ok: true, availabilityScore: 100, vendors: [vendorCard('openai'), vendorCard('anthropic')] },
+        { headers: { 'x-webin-auth-mode': 'free-trial', 'x-webin-trial-remaining': '24' } }
+      );
+    };
+
+    const res = await runAction(
+      {
+        INPUT_MODE: 'stack',
+        INPUT_VENDORS: 'openai,anthropic',
+        GITHUB_REPOSITORY: 'acme/ai-router',
+      },
+      { fetchImpl, log: () => {} }
+    );
+    assert.equal(res.failed, false);
+    assert.equal(trialHeaders.length, 1);
+    assert.equal(trialHeaders[0]['X-Webin-Client-Id'], 'github:acme/ai-router');
+  });
+
+  it('formats Slack Block Kit & Discord Embed payloads cleanly and keeps action.yml webhook-url description <= 125 chars', () => {
+    assert.equal(detectWebhookProvider('https://hooks.slack.com/services/T1/B2/XYZ'), 'slack');
+    assert.equal(detectWebhookProvider('https://discord.com/api/webhooks/111/tok'), 'discord');
+
+    const degradedEval = evaluateStackHealthGate({
+      preferredLlm: 'openai',
+      stackReports: [
+        {
+          availabilityScore: 86,
+          vendors: [
+            vendorCard('openai', {
+              statusVerdict: 'MINOR_OUTAGE',
+              activeIncidentCount: 1,
+              topIncident: { name: 'Elevated API error rates' },
+            }),
+            vendorCard('anthropic'),
+          ],
+        },
+      ],
+    });
+
+    const slack = buildStackWebhookPayload('slack', {
+      repo: 'acme/ai-router',
+      evaluation: degradedEval,
+      runUrl: 'https://github.com/acme/ai-router/actions/runs/77',
+    });
+    assert.ok(slack.text.includes('acme/ai-router'));
+    assert.ok(slack.text.includes('DEGRADED'));
+    assert.ok(slack.text.includes('anthropic'));
+    assert.ok(Array.isArray(slack.blocks) && slack.blocks.length >= 3);
+    assert.ok(JSON.stringify(slack.blocks).includes('Elevated API error rates'));
+
+    const discord = buildStackWebhookPayload('discord', {
+      repo: 'acme/ai-router',
+      evaluation: degradedEval,
+    });
+    assert.ok(discord.content.includes('acme/ai-router'));
+    assert.equal(discord.embeds.length, 1);
+    assert.equal(discord.embeds[0].color, 0xd97706);
+    assert.ok(JSON.stringify(discord.embeds[0].fields).includes('openai'));
+
+    const actionYml = fs.readFileSync(new URL('../action.yml', import.meta.url), 'utf8');
+    const match = /webhook-url:\r?\n\s+description:\s*'([^']+)'/.exec(actionYml);
+    assert.ok(match, 'action.yml must define webhook-url input');
+    assert.ok(match[1].length <= 125, `webhook-url description must be <= 125 chars, got ${match[1].length}`);
+  });
+
+  it('POSTs Slack/Discord alerts when authenticated (API key or active trial), skips HEALTHY, and logs non-failing notice on preview fallback', async () => {
+    const webhookPosts = [];
+    const fetchImpl = async (url, init = {}) => {
+      if (url.startsWith('https://hooks.slack.com/') || url.startsWith('https://discord.com/api/webhooks/')) {
+        webhookPosts.push({ url, body: JSON.parse(init.body) });
+        return makeResponse({ ok: true }, { status: 200 });
+      }
+      if (url.endsWith('/v1/trial-key')) {
+        return makeResponse({ ok: false, code: 'trial_ip_limit_reached' }, { status: 429 });
+      }
+      if (url.includes('/v1/status/stack-health') || url.includes('/v1/preview/status/stack-health')) {
+        const data = {
+          ok: true,
+          availabilityScore: 84,
+          blastRadiusTier: 'AMBER',
+          vendors: [
+            vendorCard('openai', { statusVerdict: 'MINOR_OUTAGE', activeIncidentCount: 1 }),
+            vendorCard('anthropic'),
+          ],
+        };
+        return makeResponse(url.includes('/preview/') ? { preview: true, data } : data);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    // 1. Authenticated WEBIN_API_KEY -> POSTs Slack alert on degradation/failover
+    const proRes = await runAction(
+      {
+        INPUT_MODE: 'stack',
+        INPUT_VENDORS: 'openai,anthropic',
+        'INPUT_PREFERRED-LLM': 'openai',
+        'INPUT_WEBIN-API-KEY': 'WEBIN_PRO_KEY_123',
+        'INPUT_WEBHOOK-URL': 'https://hooks.slack.com/services/T1/B2/SECRET',
+        GITHUB_REPOSITORY: 'acme/prod-ai',
+      },
+      { fetchImpl, log: () => {} }
+    );
+    assert.equal(proRes.failed, false);
+    assert.equal(proRes.webhookResult.status, 'sent');
+    assert.equal(proRes.webhookResult.provider, 'slack');
+    assert.equal(webhookPosts.length, 1);
+    assert.ok(webhookPosts[0].body.text.includes('acme/prod-ai'));
+
+    // 2. Active Trial key -> POSTs Discord embed alert
+    const trialRes = await dispatchStackWebhookAlert({
+      webhookUrl: 'https://discord.com/api/webhooks/555/tok',
+      repo: 'acme/prod-ai',
+      evaluation: proRes.evaluation,
+      gatewayMeta: { authMode: 'free-trial' },
+      fetchImpl,
+      log: () => {},
+    });
+    assert.equal(trialRes.status, 'sent');
+    assert.equal(trialRes.provider, 'discord');
+    assert.equal(webhookPosts.length, 2);
+    assert.equal(webhookPosts[1].body.embeds.length, 1);
+
+    // 3. Preview fallback -> logs concise non-failing notice and makes ZERO webhook POSTs
+    const previewLogs = [];
+    const previewRes = await runAction(
+      {
+        INPUT_MODE: 'stack',
+        INPUT_VENDORS: 'openai,anthropic',
+        'INPUT_PREFERRED-LLM': 'openai',
+        'INPUT_WEBHOOK-URL': 'https://hooks.slack.com/services/T1/B2/SECRET',
+        GITHUB_REPOSITORY: 'acme/prod-ai',
+      },
+      { fetchImpl, log: (m) => previewLogs.push(m) }
+    );
+    assert.equal(previewRes.failed, false);
+    assert.equal(previewRes.gatewayMeta.authMode, 'preview-fallback');
+    assert.equal(previewRes.webhookResult.status, 'gated_preview_fallback');
+    assert.equal(webhookPosts.length, 2);
+    assert.ok(previewLogs.some((line) => line.includes(WEBHOOK_PREVIEW_GATE_NOTICE)));
+
+    // 4. All HEALTHY -> skipped cleanly with ZERO webhook POSTs
+    const healthyEval = evaluateStackHealthGate({
+      preferredLlm: 'anthropic',
+      stackReports: [{ availabilityScore: 100, vendors: [vendorCard('openai'), vendorCard('anthropic')] }],
+    });
+    const skipped = await dispatchStackWebhookAlert({
+      webhookUrl: 'https://hooks.slack.com/services/T1/B2/SECRET',
+      repo: 'acme/healthy',
+      evaluation: healthyEval,
+      gatewayMeta: { authMode: 'api-key' },
+      fetchImpl,
+    });
+    assert.equal(skipped.status, 'skipped_healthy');
+    assert.equal(webhookPosts.length, 2);
   });
 });

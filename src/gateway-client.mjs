@@ -160,11 +160,14 @@ export class CloudStatusGatewayClient {
   constructor({
     apiKey = '',
     baseUrl = DEFAULT_API_BASE_URL,
+    clientId = '',
     fetchImpl = globalThis.fetch,
     log = () => {},
   } = {}) {
     this.apiKey = String(apiKey || '').trim();
     this.baseUrl = String(baseUrl || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
+    const defaultClientId = process.env.GITHUB_REPOSITORY ? `github:${process.env.GITHUB_REPOSITORY}` : '';
+    this.clientId = String(clientId || defaultClientId).trim();
     this.fetchImpl = fetchImpl;
     this.log = log;
 
@@ -222,12 +225,16 @@ export class CloudStatusGatewayClient {
 
     const url = `${this.baseUrl}/v1/trial-key`;
     try {
+      const headers = {
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+      };
+      if (this.clientId) {
+        headers['X-Webin-Client-Id'] = this.clientId;
+      }
       const res = await this.fetchImpl(url, {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': USER_AGENT,
-        },
+        headers,
       });
       this._captureHeaders(res);
       const body = await safeReadJson(res);

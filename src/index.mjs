@@ -13,6 +13,7 @@ import {
   DEFAULT_API_BASE_URL,
   parseVendorList,
 } from './gateway-client.mjs';
+import { dispatchStackWebhookAlert } from './webhooks.mjs';
 
 function getInput(env, name, defaultValue = '') {
   const hyphenKey = `INPUT_${name.toUpperCase()}`;
@@ -82,12 +83,16 @@ export async function runAction(env = process.env, deps = {}) {
   const apiKey = getInput(env, 'webin-api-key', env.WEBIN_API_KEY || '');
   const apiBaseUrl = getInput(env, 'api-base-url', DEFAULT_API_BASE_URL);
   const jsonFile = getInput(env, 'json-file', '');
+  const webhookUrl = getInput(env, 'webhook-url', '');
+  const repoSlug = String(env.GITHUB_REPOSITORY || '').trim();
+  const clientId = repoSlug ? `github:${repoSlug}` : '';
 
   const vendors = mode === 'ai-failover' ? [] : parseVendorList(vendorsRaw);
 
   const client = new CloudStatusGatewayClient({
     apiKey,
     baseUrl: apiBaseUrl,
+    clientId,
     fetchImpl,
     log,
   });
@@ -188,6 +193,21 @@ export async function runAction(env = process.env, deps = {}) {
   const markdown = formatMarkdownSummary(evaluation, { gatewayMeta });
   appendStepSummary(env.GITHUB_STEP_SUMMARY, markdown);
 
+  // 7b. Optional Slack / Discord webhook alert on degraded / failover events (auth-gated)
+  const runUrl =
+    repoSlug && env.GITHUB_RUN_ID
+      ? `${(env.GITHUB_SERVER_URL || 'https://github.com').replace(/\/+$/, '')}/${repoSlug}/actions/runs/${env.GITHUB_RUN_ID}`
+      : '';
+  const webhookResult = await dispatchStackWebhookAlert({
+    webhookUrl,
+    repo: repoSlug,
+    evaluation,
+    gatewayMeta,
+    runUrl,
+    fetchImpl,
+    log,
+  });
+
   // 8. Non-spammy Polar Pro upgrade notice ONLY when trialRemaining <= 5 or 402/429/preview fallback
   if (gatewayMeta.shouldShowUpgradePrompt) {
     log(
@@ -207,6 +227,7 @@ export async function runAction(env = process.env, deps = {}) {
     outputs,
     markdown,
     jsonWritten,
+    webhookResult,
     failed: evaluation.failed,
   };
 }
